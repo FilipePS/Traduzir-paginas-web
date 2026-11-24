@@ -416,7 +416,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   function translateNewNodes() {
     try {
       newNodes.forEach((nn) => {
-        if (removedNodes.indexOf(nn) != -1) return;
+        if (removedNodes.indexOf(nn) != -1 || twitterTranslator.getPost(nn)) return;
 
         let newPiecesToTranslate = getPiecesToTranslate(nn);
 
@@ -642,6 +642,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     const element = node.nodeType === 1 ? node : (node.parentElement || node.getRootNode().host);
     const text = (node.textContent || "").trim();
     if (!element || !text) return false;
+    if (protectXNames && twitterTranslator.isPostControl?.(node)) return true;
     // Preserve Reddit's standalone numeric labels, including UI counters.
     // Keep their precision, separators and K/M/B suffixes exactly as rendered.
     // Whole-node matching leaves prose and adjacent button labels translatable.
@@ -698,7 +699,8 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     }
     // Preserve the existing X post-link workaround, while allowing timestamps
     // and ordinary link labels outside post text to be translated.
-    return protectXNames && !!closestIdentityElement(anchor, '[data-testid="tweetText"]');
+    return protectXNames && (!!twitterTranslator.getPost(anchor) ||
+      !!closestIdentityElement(anchor, twitterTranslator.postSelector || '[data-testid="tweetText"]'));
   }
 
   function getPiecesToTranslate(root = document.documentElement, includeTwitterPost = false) {
@@ -731,7 +733,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
             lastSelectOrDataListElement = node;
 
           if (
-            (!includeTwitterPost && twitterTranslator.getPost(node) === node) ||
+            ((!includeTwitterPost || node !== root) && twitterTranslator.getPost(node) === node) ||
             htmlTagsInlineIgnore.indexOf(nodeName) !== -1 ||
             isNoTranslateNode(node) ||
             node.classList.contains("notranslate") ||

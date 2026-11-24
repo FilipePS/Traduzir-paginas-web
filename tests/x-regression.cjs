@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(process.env.TWP_SOURCE_ROOT || path.join(__dirname, '..'));
 const script = name => fs.readFileSync(path.join(root, 'src/contentScript', name), 'utf8');
 const report = [];
 
@@ -95,6 +95,176 @@ const report = [];
       await page.evaluate(() => pageTranslator.restorePage());
       assert.equal(await page.locator('#first').textContent(), 'Expanded English post');
       assert.equal(await page.locator('#inserted').textContent(), 'extra sentence');
+      assert.deepEqual(errors, []); await page.close();
+    });
+    await test('Rich expansion: X button label and Text node stay native while full text translates', async () => {
+      const { page, errors } = await fixture({ hover: true });
+      await page.evaluate(() => {
+        const control = document.createElement('button');
+        control.id = 'expand';
+        control.textContent = 'Mostra altro';
+        control.addEventListener('click', () => {
+          if (control.textContent !== 'Mostra altro') return;
+          const rich = document.createElement('div');
+          rich.setAttribute('data-testid', 'longformRichTextComponent');
+          rich.id = 'rich';
+          rich.innerHTML = '<p id="full">The rest of the long post</p><p><a id="richLink" href="https://example.com/paper">Read this paper</a></p>';
+          post.replaceWith(rich);
+          window.fullNode = rich.querySelector('#full').firstChild;
+        });
+        post.append(control);
+        window.controlText = control.firstChild;
+        pageTranslator.translatePage('it');
+      });
+      await page.waitForFunction(() => first.textContent.startsWith('IT('));
+      assert.equal(await page.locator('#expand').textContent(), 'Mostra altro');
+      assert.equal(await page.evaluate(() => document.getElementById('expand').firstChild === controlText), true);
+      assert.equal(await page.evaluate(() => requests.some(r => r.sourceArray2d.flat().includes('Mostra altro'))), false);
+      await page.getByRole('button', { name: 'Mostra altro' }).click();
+      await page.waitForFunction(() => document.getElementById('full')?.textContent === 'IT(The rest of the long post) ');
+      assert.equal(await page.evaluate(() => document.getElementById('full').firstChild === fullNode && !rich.querySelector('font')), true);
+      assert.equal(await page.locator('#richLink').textContent(), 'Read this paper');
+      await page.evaluate(() => pageTranslator.restorePage());
+      assert.equal(await page.locator('#full').textContent(), 'The rest of the long post');
+      assert.deepEqual(errors, []); await page.close();
+    });
+    for (const service of ['google', 'bing']) {
+      await test(`Unmarked inline expansion (${service}): retranslate the whole body after X removes its marker`, async () => {
+        const { page, errors } = await fixture({ hover: true });
+        const preview = 'The original preview of this longer post';
+        const full = `${preview} now includes the final paragraph.`;
+        await page.evaluate(({ service, preview, full }) => {
+          first.textContent = `${preview}…`;
+          const card = post.closest('article');
+          const control = document.createElement('button');
+          control.textContent = 'Mostra altro';
+          post.append(control);
+          const similar = document.createElement('div');
+          similar.lang = 'en';
+          similar.id = 'similar';
+          similar.textContent = 'Other content on the same card';
+          card.prepend(similar);
+          control.addEventListener('click', () => {
+            if (service === 'google') {
+              post.removeAttribute('data-testid');
+              post.lang = 'en';
+              first.firstChild.data = full;
+              control.remove();
+              window.expandedRoot = post;
+            } else {
+              const replacement = document.createElement('span');
+              replacement.lang = 'en';
+              replacement.id = 'replacement';
+              replacement.style.display = 'block';
+              first.firstChild.data = full;
+              replacement.append(first, link);
+              post.replaceWith(replacement);
+              window.expandedRoot = replacement;
+            }
+            window.expandedText = first.firstChild;
+          });
+          if (service !== 'google') pageTranslator.swapTranslationService(service);
+          pageTranslator.translatePage('it');
+        }, { service, preview, full });
+        await page.waitForFunction(text => first.textContent === `IT(${text}…) `, preview);
+        const button = page.getByRole('button', { name: 'Mostra altro' });
+        if (service === 'google') await button.click();
+        else await button.press('Enter');
+        await page.waitForFunction(text => first.textContent === `IT(${text}) `, full, { timeout: 3500 });
+        assert.equal(await page.evaluate(() => twitterTranslator.getPost(first) === expandedRoot &&
+          twitterTranslator.getPost(similar) === null && first.firstChild === expandedText), true);
+        assert.equal(await page.locator('#link').textContent(), 'example.org/security…');
+        await page.waitForTimeout(2200);
+        assert.deepEqual(await page.evaluate(text => requests.filter(r => r.sourceArray2d.flat().includes(text))
+          .map(r => r.translationService), full), [service]);
+        await page.evaluate(() => pageTranslator.restorePage());
+        assert.equal(await page.locator('#first').textContent(), full);
+        assert.deepEqual(errors, []); await page.close();
+      });
+    }
+    for (const service of ['google', 'bing']) {
+      await test(`Article without test IDs (${service}): translate both preview and inline expansion`, async () => {
+        const { page, errors } = await fixture();
+        const articleHTML = process.env.TWP_CAPTURED_ARTICLE
+          ? fs.readFileSync(process.env.TWP_CAPTURED_ARTICLE, 'utf8')
+          : '<article><div data-post-avatar="true"></div><div class="max-w-full text-body font-normal text-primary whitespace-pre-wrap wrap-anywhere" dir="auto" lang="en"><span class="max-w-full">A preview starts here. The full article continues with another paragraph.</span></div></article>';
+        const { preview, full } = await page.evaluate(({ articleHTML, service }) => {
+          const template = document.createElement('template');
+          template.innerHTML = articleHTML;
+          const article = template.content.querySelector('article');
+          document.querySelector('article').replaceWith(article);
+          const body = article.querySelector('div[lang].text-body.whitespace-pre-wrap');
+          const span = body.querySelector('span');
+          const full = span.textContent;
+          const preview = full.slice(0, Math.min(160, Math.floor(full.length / 2)));
+          span.textContent = preview;
+          const control = document.createElement('button');
+          control.textContent = 'Mostra altro';
+          body.append(control);
+          control.onclick = () => {
+            control.remove();
+            if (service === 'bing') span.replaceWith(span.cloneNode(false));
+            body.querySelector('span').textContent = full;
+          };
+          window.actualBody = body;
+          if (service === 'bing') pageTranslator.swapTranslationService(service);
+          pageTranslator.translatePage('it');
+          return { preview, full };
+        }, { articleHTML, service });
+        await page.waitForFunction(text => actualBody.textContent.includes(`IT(${text})`), preview);
+        await page.locator('button').filter({ hasText: 'Mostra altro' }).click();
+        await page.waitForFunction(text => actualBody.textContent.trim() === `IT(${text})`, full, { timeout: 4500 });
+        assert.equal(await page.evaluate(() => twitterTranslator.getPost(actualBody) === actualBody), true);
+        assert.deepEqual(await page.evaluate(text => requests.filter(r => r.sourceArray2d.flat().includes(text)).map(r => r.translationService), full), [service]);
+        await page.evaluate(() => pageTranslator.restorePage());
+        assert.equal(await page.evaluate(() => actualBody.textContent.trim()), full.trim());
+        assert.deepEqual(errors, []); await page.close();
+      });
+    }
+    await test('Rich expansion: a sibling body marked after insertion is translated immediately by the X helper', async () => {
+      const { page, errors } = await fixture({ hover: true });
+      await page.evaluate(() => pageTranslator.translatePage('it'));
+      await page.waitForFunction(() => first.textContent.startsWith('IT('));
+      await page.evaluate(() => {
+        const rich = document.createElement('div');
+        rich.id = 'promoted';
+        post.after(rich);
+        window.promotedBody = rich;
+      });
+      await page.evaluate(() => {
+        const span = document.createElement('span');
+        span.textContent = 'Late expanded paragraph';
+        promotedBody.append(span);
+        window.promotedText = span.firstChild;
+      });
+      await page.evaluate(() => promotedBody.setAttribute('data-testid', 'longformRichTextComponent'));
+      await page.waitForFunction(() => promotedText.data === 'IT(Late expanded paragraph) ', null, { timeout: 1200 });
+      assert.equal(await page.evaluate(() => promotedBody.querySelector('span').firstChild === promotedText), true);
+      assert.equal(await page.evaluate(() => requests.flatMap(r => r.sourceArray2d.flat()).filter(t => t === 'Late expanded paragraph').length), 1);
+      await page.evaluate(() => { promotedBody.removeAttribute('data-testid'); pageTranslator.restorePage(); });
+      assert.equal(await page.locator('#promoted').textContent(), 'Late expanded paragraph');
+      assert.deepEqual(errors, []); await page.close();
+    });
+    await test('Rich expansion: nested bodies have one owner and native legacy controls are preserved', async () => {
+      const { page, errors } = await fixture();
+      await page.evaluate(() => {
+        post.setAttribute('role', 'button');
+        const rich = document.createElement('div');
+        rich.setAttribute('data-testid', 'longformRichTextComponent');
+        rich.innerHTML = '<span id="nestedRich">Full rich content</span>';
+        post.append(rich);
+        const legacy = document.createElement('a');
+        legacy.setAttribute('data-testid', 'tweet-text-show-more-link');
+        legacy.href = '/example/status/123';
+        legacy.textContent = 'Show more';
+        post.after(legacy);
+        pageTranslator.translatePage('it');
+      });
+      await page.waitForFunction(() => first.textContent.startsWith('IT(') && nestedRich.textContent === 'IT(Full rich content) ');
+      assert.equal(await page.locator('[data-testid="tweet-text-show-more-link"]').textContent(), 'Show more');
+      assert.equal(await page.evaluate(() => requests.flatMap(r => r.sourceArray2d.flat()).filter(t => t === 'Full rich content').length), 1);
+      await page.evaluate(() => pageTranslator.restorePage());
+      assert.equal(await page.locator('#nestedRich').textContent(), 'Full rich content');
       assert.deepEqual(errors, []); await page.close();
     });
     await test('New feed post, replaced span, quotes and tall expanded post', async () => {

@@ -4,10 +4,10 @@ const {make,settle}=require('./google-page-fixture.cjs');
 const code=fs.readFileSync(path.join(__dirname,'../src/contentScript/twitterTranslator.js'),'utf8');
 function addX(f,count=1,hover=false){
  const posts=Array.from({length:count},(_,i)=>{
-  const post={nodeType:1,isConnected:true,querySelectorAll:()=>[],matches:()=>true,closest(){return this;},getBoundingClientRect:()=>({top:10,bottom:40,height:30,width:500})};
+  const post={nodeType:1,isConnected:true,querySelectorAll:()=>[],matches:()=>true,closest(selector){return selector.includes('[data-testid="tweetText"]')?this:null;},getBoundingClientRect:()=>({top:10,bottom:40,height:30,width:500})};
   post.nodes=['Recover X'+i+' first English sentence.',' More English content.'].map(text=>({nodeType:3,isConnected:true,parentElement:post,_text:text,get data(){return this._text;},set data(v){this._text=v;},get textContent(){return this._text;},set textContent(v){this._text=v;}}));return post;
  });
- f.context.document={visibilityState:'visible',body:{},querySelectorAll:()=>posts,createTreeWalker(post){let i=-1;return{nextNode(){i++;this.currentNode=post.nodes[i];return i<post.nodes.length;}};}};
+ f.context.document={visibilityState:'visible',body:{},addEventListener(){},removeEventListener(){},querySelectorAll:()=>posts,createTreeWalker(post){let i=-1;return{nextNode(){i++;this.currentNode=post.nodes[i];return i<post.nodes.length;}};}};
  f.context.NodeFilter={SHOW_TEXT:4};f.context.MutationObserver=class{constructor(cb){this.cb=cb;}observe(){}disconnect(){}};
  f.context.showOriginal={isEnabled:hover,add(){}};vm.runInContext(code,f.context);
  f.context.options={dynamic:true,retryFailed:true,getPieces:post=>[{nodes:post.nodes}],isProtected:n=>!!n.protected,acquireRecovery:vm.runInContext('acquireGoogleRecovery',f.context),translate:(sources,retry)=>{f.context.xSource=sources;f.context.xRetry=retry;return vm.runInContext('backgroundTranslateHTML("google","auto","it",xSource,false,xRetry,true)',f.context);}};

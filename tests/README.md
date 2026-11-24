@@ -1,5 +1,17 @@
 # Content-script regression tests
 
+## X post expansion
+
+`x-regression.cjs` covers inline expansion with the existing post-body
+markers and the layout that uses a language-tagged body in an article without
+test IDs. It also covers a replacement body, a body marked after insertion,
+nested post bodies and native expansion controls. The checks verify that the
+full content is translated, link labels and text-node identity are preserved
+where applicable, and the expanded original is restored.
+
+Use `TEST_FILTER='Article without test IDs'` to run the two layout regressions
+with controlled Google and Bing responses.
+
 ## General Google HTML recovery
 
 Run the self-contained checks with `npm --prefix tests run test:google` (Node
@@ -28,11 +40,8 @@ handling is otherwise shared by its existing consumers. Dictionary placeholders
 remain stable across retries of one ordinary piece. Protection rules and the
 reverted Reddit title-specific helper are unchanged.
 
-`npm --prefix tests run test:browser` runs the existing Chromium DOM suite and
-requires Playwright/Chromium. Some expectations were updated for the newly
-general cache validation; this suite has not been rerun for this revision in the
-current restricted execution environment. Earlier browser test counts must not
-be represented as checks of the new revision. `npm test` runs both suites.
+`npm --prefix tests run test:browser` runs the Chromium DOM suite and requires
+Playwright/Chromium. `npm --prefix tests test` runs both suites.
 
 The tests execute the production content scripts in Chromium, with deterministic extension APIs and translation responses. They cover tab-return recovery, bounded language detection, manual-restore preferences, X post expansion, text-node identity, original-text restoration, protected link labels, stale responses, dynamic-content preferences and viewport changes.
 
