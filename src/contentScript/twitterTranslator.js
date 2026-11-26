@@ -19,6 +19,7 @@ var twitterTranslator = (function () {
   let expandedBodies;
   let posts = new Map();
   let translations = new WeakMap();
+  const pollLabels = new Map();
   const dirty = new Set();
 
   function getPost(node) {
@@ -85,6 +86,33 @@ var twitterTranslator = (function () {
       ? previous.original : node.data;
   }
 
+  function updatePollLabels(textElement, source, translation) {
+    if (!isTwitter) return;
+    const visibleLabel = textElement?.previousElementSibling;
+    if (!visibleLabel?.matches('span[data-label][aria-hidden="true"]')) return;
+    const option = visibleLabel.closest('div[style*="--poll-choice-share"]');
+    const button = option?.querySelector(':scope > button[role="radio"][aria-label]');
+    if (!button) return;
+
+    const original = source.trim();
+    const translated = translation.trim();
+    if (!translated || original === translated) return;
+
+    // X crossfades the Text node with a CSS-generated label and gives the
+    // overlay button a separate accessible name. Reuse the same translation.
+    for (const [element, attribute] of [[visibleLabel, "data-label"], [button, "aria-label"]]) {
+      const current = element.getAttribute(attribute);
+      const previous = pollLabels.get(element);
+      const ownsCurrent = previous?.source === original && previous.translated === current;
+      if (current?.trim() !== original && !ownsCurrent) continue;
+      if (current === translated) continue;
+      pollLabels.set(element, {
+        attribute, source: original, translated, original: ownsCurrent ? previous.original : current,
+      });
+      element.setAttribute(attribute, translated);
+    }
+  }
+
   function stop() {
     generation++;
     if (observer) observer.disconnect();
@@ -112,6 +140,12 @@ var twitterTranslator = (function () {
       });
     }
     translations = new WeakMap();
+    for (const [element, label] of pollLabels) {
+      if (element.isConnected && element.getAttribute(label.attribute) === label.translated) {
+        element.setAttribute(label.attribute, label.original);
+      }
+    }
+    pollLabels.clear();
   }
 
   function start(options) {
@@ -221,6 +255,7 @@ var twitterTranslator = (function () {
             return;
           }
           const translated = text + " ";
+          updatePollLabels(node.parentElement, sources[i][j], translated);
           translations.set(node, { original: sources[i][j], translated });
           if (node.data !== translated) node.data = translated;
         }));
@@ -240,6 +275,9 @@ var twitterTranslator = (function () {
 
     function run() {
       if (document.visibilityState !== "visible") return;
+      for (const element of pollLabels.keys()) {
+        if (!element.isConnected) pollLabels.delete(element);
+      }
       posts.forEach((_, post) => {
         if (!post.isConnected) {
           posts.delete(post);
@@ -301,5 +339,5 @@ var twitterTranslator = (function () {
     run();
   }
 
-  return { isTwitter, getPost, isPostControl, postSelector: selector, start, restore };
+  return { isTwitter, getPost, isPostControl, postSelector: selector, start, restore, updatePollLabels };
 })();

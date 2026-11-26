@@ -67,6 +67,59 @@ const report = [];
     await fn(); report.push(name); console.log('PASS', name);
   }
   try {
+    for (const service of ['google', 'bing']) {
+      await test(`X poll labels (${service}): CSS text and accessible name follow the translation`, async () => {
+        const { page, errors } = await fixture({ hover: true });
+        await page.evaluate(service => {
+          const style = document.createElement('style');
+          style.textContent = '[data-label]::before { content: attr(data-label); } .opacity-0 { opacity: 0; }';
+          document.head.append(style);
+          window.insertChoice = () => {
+            const row = document.createElement('div');
+            row.style.setProperty('--poll-choice-share', '0');
+            row.innerHTML = '<button aria-checked="false" aria-label="Yes, a lot" role="radio" type="button" data-input-modality="pointer"></button>' +
+              '<span aria-hidden="true"></span><span aria-hidden="true"></span>' +
+              '<span aria-hidden="true"><span class="grid min-w-0">' +
+              '<span id="pollLabel" aria-hidden="true" data-label="Yes, a lot"></span>' +
+              '<span id="pollSource" class="opacity-0">Yes, a lot</span></span></span>';
+            const button = row.querySelector('button');
+            button.textContent = '';
+            button.style.cssText = 'position: absolute; width: 160px; height: 24px; z-index: 1;';
+            button.onclick = () => {
+              button.setAttribute('aria-checked', 'true');
+              row.style.setProperty('--poll-choice-share', '0.5');
+              row.querySelector('#pollSource').classList.remove('opacity-0');
+            };
+            window.pollButton = button;
+            (service === 'google' ? post.parentElement : post).append(row);
+          };
+          if (service === 'google') insertChoice();
+          else pageTranslator.swapTranslationService(service);
+          pageTranslator.translatePage('it');
+        }, service);
+        if (service === 'bing') {
+          await page.waitForFunction(() => first.textContent.startsWith('IT('));
+          await page.evaluate(() => insertChoice());
+        }
+        await page.waitForFunction(() => document.getElementById('pollSource')?.textContent.trim() === 'IT(Yes, a lot)');
+        assert.equal(await page.locator('#pollLabel').getAttribute('data-label'), 'IT(Yes, a lot)');
+        assert.equal(await page.evaluate(() => getComputedStyle(pollLabel, '::before').content), '"IT(Yes, a lot)"');
+        const radio = page.getByRole('radio', { name: 'IT(Yes, a lot)', exact: true });
+        await radio.click();
+        assert.equal(await radio.getAttribute('aria-checked'), 'true');
+        assert.equal(await page.evaluate(() => document.querySelector('button[role="radio"]') === pollButton &&
+          pollButton.parentElement.style.getPropertyValue('--poll-choice-share') === '0.5'), true);
+        assert.deepEqual(await page.evaluate(() => requests.filter(r => r.sourceArray2d.flat().includes('Yes, a lot'))
+          .map(r => r.translationService)), [service]);
+        if (service === 'bing') await page.evaluate(() => pollButton.setAttribute('aria-label', 'Updated by X'));
+        await page.evaluate(() => pageTranslator.restorePage());
+        assert.equal(await page.locator('#pollLabel').getAttribute('data-label'), 'Yes, a lot');
+        assert.equal(await page.locator('button[role="radio"]').getAttribute('aria-label'),
+          service === 'bing' ? 'Updated by X' : 'Yes, a lot');
+        assert.equal((await page.locator('#pollSource').textContent()).trim(), 'Yes, a lot');
+        assert.deepEqual(errors, []); await page.close();
+      });
+    }
     for (const host of ['x.com', 'twitter.com', 'mobile.x.com']) {
       await test(`${host}: initial translation, links and text-node identity`, async () => {
         const { page, errors } = await fixture({ host });

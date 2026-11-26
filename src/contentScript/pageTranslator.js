@@ -997,6 +997,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
 
   function translateTextContent(node, parentNode, text, toRestore) {
     toRestore.translatedText = text;
+    twitterTranslator.updatePollLabels?.(parentNode, toRestore.originalText, text);
 
     if (location.hostname === "pdf.translatewebpages.org") {
       if (

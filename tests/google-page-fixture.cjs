@@ -67,6 +67,7 @@ function make(host,mode,{disk=new Map(),detected='en',rows=initial,unsorted=fals
   pageIsVisible:true,pageLanguageState:'translated',fooCount:1,translationRoutine_handler:null,
   currentPageTranslatorService:'google',currentSourceLanguage:'auto',currentTargetLanguage:'it',
   dontSortResults:unsorted,customDictionary:new Map(),showOriginal:{isEnabled:false},mutationObserver:{takeRecords(){return[];}},
+  twitterTranslator:{},
   isProtectedIdentityText:node=>!!node.protected,document:{body:{}},getPiecesToTranslate:()=>context.piecesToTranslate.filter(p=>!p.obsolete).map(p=>({...p,isTranslated:false,pendingSource:null,attempts:0,nodes:[...p.nodes]})),
   translateAttributes(){throw Error('No attributes in this fixture');},
  });

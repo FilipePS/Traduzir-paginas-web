@@ -1,5 +1,13 @@
 # Content-script regression tests
 
+## X poll option labels
+
+Use `TEST_FILTER='X poll labels'` to run the two poll regressions. X renders
+the visible label from a data attribute and gives the native radio button
+a separate accessible name. The tests check both labels, preserve the button
+and its vote state in a simulated click, and verify restoration with
+controlled Google and Bing responses.
+
 ## X post expansion
 
 `x-regression.cjs` covers inline expansion with the existing post-body
