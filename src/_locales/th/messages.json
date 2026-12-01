@@ -501,6 +501,12 @@
   "donationText": {
     "message": "ฉันได้พัฒนา อัปเดต และสนับสนุนส่วนขยายนี้มาเป็นเวลาห้าปีแล้ว เป็นเรื่องน่าทึ่งมากที่เรามีผู้ใช้มากกว่า 600,000 รายต่อวัน\n\nฉันจะรู้สึกขอบคุณมากหากคุณสามารถช่วยเหลือฉันทางการเงินผ่าน Paypal หรือโดยการเป็นสมาชิก Patreon ของฉัน การสนับสนุนของคุณจะช่วยให้ฉันสามารถปรับปรุงส่วนขยายนี้ต่อไปได้\n\nขอบคุณทุกคนที่ได้ร่วมสนับสนุนโครงการนี้"
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "เปิดใช้งานแคชการแปลถาวร (แคชบนดิสก์)"
   },

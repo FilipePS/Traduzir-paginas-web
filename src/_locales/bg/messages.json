@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Разработвам, актуализирам и поддържам това разширение повече от пет години. Удивително е да видим, че имаме над 600,000 потребители дневно.\n\nЩе бъда благодарен, ако можете да ми помогнете финансово чрез Paypal или като станете член на моя Patreon, вашият принос ми помага да продължа да подобрявам това разширение.\n\nБлагодаря на всички, които вече са допринесли за този проект."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Активиране на постоянен кеш за превод (кеш на диска)"
   },

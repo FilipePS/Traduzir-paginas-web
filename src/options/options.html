@@ -516,6 +516,19 @@
           <button class="w3-button w3-light-grey w3-round w3-margin-top" data-i18n="resetToDefault" id="resetToDefault">
             Reset settings to default</button><br />
         </div>
+        <br />
+        <b data-i18n="lblSyncSettings">Sync settings between devices</b>
+        <div id="syncSettingsBlock" class="w3-container">
+          <p data-i18n="msgSyncSettingsDescription">
+            Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized
+            between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not
+            synchronized.
+          </p>
+          <select id="syncSettings" class="w3-select w3-margin">
+            <option value="yes" data-i18n="msgYes">Yes</option>
+            <option value="no" data-i18n="msgNo">No</option>
+          </select>
+        </div>
       </div>
 
       <div id="others" class="w3-container">

@@ -501,6 +501,12 @@
   "donationText": {
     "message": "من بیش از پنج سال است که این برنامه افزودنی را توسعه، به روز رسانی و پشتیبانی می کنم. شگفت انگیز است که می بینیم روزانه بیش از 600000 کاربر داریم.\n\nاگر بتوانید از طریق Paypal یا با عضویت در Patreon من از نظر مالی به من کمک کنید، سپاسگزار خواهم بود، کمک شما به من کمک می کند تا به بهبود این برنامه افزودنی ادامه دهم.\n\nاز همه کسانی که قبلاً در این پروژه مشارکت داشته اند سپاسگزاریم."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "فعال کردن حافظه پنهان ترجمه دائمی (کش روی دیسک)"
   },

@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Dezvolt, actualizez și susțin această extensie de peste cinci ani. Este uimitor să vedem că avem peste 600.000 de utilizatori zilnic.\n\nV-aș fi recunoscător dacă m-ați putea ajuta financiar prin Paypal sau devenind membru al meu Patreon, contribuția dvs. mă ajută să continui să aduc îmbunătățiri acestei extensii.\n\nMulțumim tuturor celor care au contribuit deja la acest proiect."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Activează memoria cache persistentă de traducere (memoria cache pe disc)"
   },

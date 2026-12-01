@@ -501,6 +501,12 @@
   "donationText": {
     "message": "我已經開發、更新和支援這個擴展五年多了。令人驚訝的是，我們每天有超過 60 萬名用戶。\n\n如果您能透過 Paypal 或成為我的 Patreon 會員為我提供財務幫助，我將不勝感激，您的貢獻可以幫助我繼續改進此擴展。\n\n感謝所有為此專案做出貢獻的人。"
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "啟用永久翻譯快取（將快取存入磁碟）"
   },

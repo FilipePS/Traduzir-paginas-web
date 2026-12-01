@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Bu uzantıyı beş yıldan uzun bir süredir geliştiriyor, güncelliyor ve destekliyorum. Günlük 600.000'den fazla kullanıcımız olduğunu görmek harika.\n\nPayPal üzerinden destek sağlamanız veya Patreon üyeliği ile katkıda bulunmanız beni çok mutlu eder. Katkılarınız, bu uzantıyı geliştirmeye devam edebilmem için büyük önem taşıyor.\n\nBu projeye katkıda bulunan herkese teşekkür ederim."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Kalıcı çeviri önbelleğini etkinleştir (disk önbelleği)"
   },

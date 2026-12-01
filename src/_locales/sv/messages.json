@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Jag har utvecklat, uppdaterat och stöttat denna förlängning i över fem år. Det är fantastiskt att se att vi har över 600 000 dagliga användare.\n\nJag skulle vara tacksam om du kunde hjälpa mig ekonomiskt via Paypal eller genom att bli medlem i min Patreon, ditt bidrag hjälper mig att fortsätta att förbättra denna förlängning.\n\nTack till alla som redan har bidragit till detta projekt."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Aktivera beständig översättningscache (cache på disk)"
   },

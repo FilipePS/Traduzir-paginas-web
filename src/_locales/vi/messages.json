@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Tôi đã phát triển, cập nhật và hỗ trợ tiện ích mở rộng này trong hơn năm năm. Thật tuyệt vời khi thấy chúng ta có hơn 600.000 người dùng mỗi ngày.\n\nTôi sẽ rất biết ơn nếu bạn có thể hỗ trợ tôi về mặt tài chính thông qua Paypal hoặc trở thành thành viên Patreon của tôi, sự đóng góp của bạn giúp tôi tiếp tục mang đến những cải tiến cho tiện ích mở rộng này.\n\nCảm ơn tất cả những người đã đóng góp cho dự án này."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Kích hoạt bộ nhớ đệm dịch lâu dài (bộ nhớ đệm trên ổ cứng)"
   },

@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Több mint öt éve fejlesztem, frissítem és támogatom ezt a bővítményt. Elképesztő látni, hogy több mint 600 000 napi felhasználónk van.\n\nHálás lennék, ha anyagilag segítene nekem a Paypalon keresztül vagy azzal, hogy a Patreon tagjává válik, a hozzájárulása segít abban, hogy továbbra is fejlesszem ezt a bővítményt.\n\nKöszönöm mindenkinek, aki már hozzájárult ehhez a projekthez."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Állandó fordítási gyorsítótár engedélyezése (lemezen lévő gyorsítótár)"
   },
