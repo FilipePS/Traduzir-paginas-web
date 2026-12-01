@@ -6,10 +6,11 @@ const twpConfig = (function () {
   const defaultTargetLanguages = ["en", "es", "de"];
   /**
    * all configName available
-   * @typedef {"uiLanguage" | "pageTranslatorService" | "textTranslatorService" | "textToSpeechService" | "enabledServices" | "ttsSpeed" | "ttsVolume" | "targetLanguage" | "targetLanguageTextTranslation" | "targetLanguages" | "alwaysTranslateSites" | "neverTranslateSites" | "sitesToTranslateWhenHovering" | "langsToTranslateWhenHovering" | "alwaysTranslateLangs" | "neverTranslateLangs" | "customDictionary" | "showTranslatePageContextMenu" | "showTranslateSelectedContextMenu" | "showButtonInTheAddressBar" | "showOriginalTextWhenHovering" | "showTranslateSelectedButton" | "whenShowMobilePopup" | "useOldPopup" | "darkMode" | "popupBlueWhenSiteIsTranslated" | "popupPanelSection" | "showReleaseNotes" | "dontShowIfIsNotValidText" | "dontShowIfPageLangIsTargetLang" | "dontShowIfPageLangIsUnknown" | "dontShowIfSelectedTextIsTargetLang" | "dontShowIfSelectedTextIsUnknown" | "hotkeys" | "expandPanelTranslateSelectedText" | "translateTag_pre" | "enableIframePageTranslation" | "dontSortResults" | "translateDynamicallyCreatedContent" | "autoTranslateWhenClickingALink" | "translateSelectedWhenPressTwice" | "translateTextOverMouseWhenPressTwice" | "translateClickingOnce" | "enableDiskCache" | "useAlternativeService" | "customServices" | "showMobilePopupOnDesktop" | "popupMobileKeepOnScren" | "popupMobilePosition" | "addPaddingToPage" | "proxyServers"} DefaultConfigNames
+   * @typedef {"uiLanguage" | "syncSettings" | "pageTranslatorService" | "textTranslatorService" | "textToSpeechService" | "enabledServices" | "ttsSpeed" | "ttsVolume" | "targetLanguage" | "targetLanguageTextTranslation" | "targetLanguages" | "alwaysTranslateSites" | "neverTranslateSites" | "sitesToTranslateWhenHovering" | "langsToTranslateWhenHovering" | "alwaysTranslateLangs" | "neverTranslateLangs" | "customDictionary" | "showTranslatePageContextMenu" | "showTranslateSelectedContextMenu" | "showButtonInTheAddressBar" | "showOriginalTextWhenHovering" | "showTranslateSelectedButton" | "whenShowMobilePopup" | "useOldPopup" | "darkMode" | "popupBlueWhenSiteIsTranslated" | "popupPanelSection" | "showReleaseNotes" | "dontShowIfIsNotValidText" | "dontShowIfPageLangIsTargetLang" | "dontShowIfPageLangIsUnknown" | "dontShowIfSelectedTextIsTargetLang" | "dontShowIfSelectedTextIsUnknown" | "hotkeys" | "expandPanelTranslateSelectedText" | "translateTag_pre" | "enableIframePageTranslation" | "dontSortResults" | "translateDynamicallyCreatedContent" | "autoTranslateWhenClickingALink" | "translateSelectedWhenPressTwice" | "translateTextOverMouseWhenPressTwice" | "translateClickingOnce" | "enableDiskCache" | "useAlternativeService" | "customServices" | "showMobilePopupOnDesktop" | "popupMobileKeepOnScren" | "popupMobilePosition" | "addPaddingToPage" | "proxyServers"} DefaultConfigNames
    */
   const defaultConfig = {
     uiLanguage: "default",
+    syncSettings: "no", // yes no
     pageTranslatorService: "google", // google yandex bing
     textTranslatorService: "google", // google yandex bing deepl
     textToSpeechService: "google", // google bing
@@ -123,6 +124,20 @@ const twpConfig = (function () {
     const obj = {};
     obj[name] = toObjectOrArrayIfTypeIsMapOrSet(value);
     chrome.storage.local.set(obj);
+
+    if (isSyncAvailable()) {
+      if (name === "syncSettings") {
+        if (value === "yes") {
+          // share the settings of this device with all the other devices
+          saveConfigToSync();
+        } else {
+          saveToSync({ syncSettings: value });
+        }
+      } else if (config.syncSettings === "yes") {
+        saveToSync(obj);
+      }
+    }
+
     observers.forEach((callback) => callback(name, value));
   };
 
@@ -207,6 +222,160 @@ const twpConfig = (function () {
     observers.push(callback);
   };
 
+  // settings that are specific to each device and must not be synced
+  const notSyncedConfigNames = ["hotkeys"];
+  // the writes to the sync storage are delayed so the browser quotas are not exceeded
+  const syncWriteDelay = 1000;
+
+  let pendingConfigToSync = {};
+  let syncWriteTimeout = null;
+
+  /**
+   * check if the browser sync storage is available
+   * @returns {boolean}
+   */
+  function isSyncAvailable() {
+    try {
+      return !!chrome.storage.sync;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * check if a setting can be saved in the sync storage
+   * @param {string} name
+   * @returns {boolean}
+   */
+  function isSyncableConfigName(name) {
+    return (
+      Object.prototype.hasOwnProperty.call(defaultConfig, name) &&
+      !notSyncedConfigNames.includes(name)
+    );
+  }
+
+  /**
+   * save settings in the sync storage (the write is delayed)
+   * @param {Object} obj
+   */
+  function saveToSync(obj) {
+    for (const name in obj) {
+      if (!isSyncableConfigName(name)) continue;
+      pendingConfigToSync[name] = obj[name];
+    }
+
+    clearTimeout(syncWriteTimeout);
+    syncWriteTimeout = setTimeout(flushConfigToSync, syncWriteDelay);
+  }
+
+  function flushConfigToSync() {
+    syncWriteTimeout = null;
+    const obj = pendingConfigToSync;
+    pendingConfigToSync = {};
+
+    if (!isSyncAvailable()) return;
+
+    // the sync storage has a limit for the size of each setting
+    const quota = chrome.storage.sync.QUOTA_BYTES_PER_ITEM || 8192;
+    for (const name in obj) {
+      const size = name.length + JSON.stringify(obj[name]).length;
+      if (size > quota) {
+        console.warn(
+          `TWP: the setting "${name}" is too large to be synced (${size} bytes)`
+        );
+        delete obj[name];
+      }
+    }
+    if (!Object.keys(obj).length) return;
+
+    chrome.storage.sync.set(obj, () => {
+      if (chrome.runtime.lastError) {
+        console.warn(
+          "TWP: unable to save the settings in the sync storage: " +
+            chrome.runtime.lastError.message
+        );
+      }
+    });
+  }
+
+  /**
+   * save all the settings in the sync storage
+   */
+  function saveConfigToSync() {
+    const obj = {};
+    for (const name in defaultConfig) {
+      if (!isSyncableConfigName(name)) continue;
+      // @ts-ignore
+      obj[name] = toObjectOrArrayIfTypeIsMapOrSet(config[name]);
+    }
+    obj.syncSettings = "yes";
+    saveToSync(obj);
+  }
+
+  /**
+   * read the settings saved in the sync storage
+   *
+   * the settings are only used when the sync is enabled, either on this device
+   * or on another device using the same browser sync account
+   * @param {function(Object)} callback
+   */
+  function loadSyncedConfig(callback) {
+    if (!isSyncAvailable()) return callback({});
+
+    chrome.storage.sync.get(null, (synced) => {
+      if (chrome.runtime.lastError) {
+        console.warn(
+          "TWP: unable to read the settings from the sync storage: " +
+            chrome.runtime.lastError.message
+        );
+        return callback({});
+      }
+
+      // the sync is enabled if the other devices have enabled it, or if it is
+      // enabled on this device and the sync storage is still empty
+      const syncIsEnabled =
+        typeof synced.syncSettings === "undefined"
+          ? config.syncSettings === "yes"
+          : synced.syncSettings === "yes";
+      if (!syncIsEnabled) return callback({});
+
+      const syncedConfig = { syncSettings: "yes" };
+      for (const name in synced) {
+        if (name === "syncSettings" || !isSyncableConfigName(name)) continue;
+        if (typeof synced[name] === "undefined") continue;
+        syncedConfig[name] = synced[name];
+      }
+
+      // keep a local copy, so the settings are available even if the browser
+      // sync service is temporarily unavailable
+      chrome.storage.local.set(syncedConfig);
+
+      callback(syncedConfig);
+    });
+  }
+
+  /**
+   * copy the settings changed on another device to the local storage
+   * @param {Object} changes
+   */
+  function applySyncedChanges(changes) {
+    const syncWasEnabledOnAnotherDevice =
+      !!changes.syncSettings && changes.syncSettings.newValue === "yes";
+
+    if (config.syncSettings !== "yes" && !syncWasEnabledOnAnotherDevice) return;
+
+    const syncedConfig = {};
+    for (const name in changes) {
+      if (!isSyncableConfigName(name)) continue;
+      if (typeof changes[name].newValue === "undefined") continue;
+      syncedConfig[name] = changes[name].newValue;
+    }
+    if (!Object.keys(syncedConfig).length) return;
+
+    // the local storage listener updates the config and notifies the observers
+    chrome.storage.local.set(syncedConfig);
+  }
+
   // listen to storage changes
   chrome.storage.onChanged.addListener((changes, areaName) => {
     twpConfig.onReady(function () {
@@ -218,128 +387,139 @@ const twpConfig = (function () {
             observers.forEach((callback) => callback(name, newValue));
           }
         }
+      } else if (areaName === "sync") {
+        // settings changed on another device
+        applySyncedChanges(changes);
       }
     });
   });
 
   // load config
   chrome.i18n.getAcceptLanguages((acceptedLanguages) => {
-    chrome.storage.local.get(null, (onGot) => {
-      // load config; convert object/array to map/set if necessary
-      for (const name in onGot) {
-        config[name] = fixObjectType(name, onGot[name]);
-      }
-
-      // if there are any targetLanguage undefined, replace them
-      if (config.targetLanguages.some((tl) => !tl)) {
-        config.targetLanguages = [...defaultTargetLanguages];
-        chrome.storage.local.set({
-          targetLanguages: config.targetLanguages,
-        });
-      }
-
-      // Probably at this point it doesn't have 3 target languages.
-
-      // try to get the 3 target languages through the user defined languages in the browser configuration.
-      for (let lang of acceptedLanguages) {
-        if (config.targetLanguages.length >= 3) break;
-        lang = twpLang.fixTLanguageCode(lang);
-        if (lang && config.targetLanguages.indexOf(lang) === -1) {
-          config.targetLanguages.push(lang);
+    // settings saved in the sync storage are shared by all devices
+    loadSyncedConfig((syncedConfig) => {
+      chrome.storage.local.get(null, (onGot) => {
+        // load config; convert object/array to map/set if necessary
+        for (const name in onGot) {
+          config[name] = fixObjectType(name, onGot[name]);
         }
-      }
 
-      // then try to use de array defaultTargetLanguages ["en", "es", "de"]
-      for (const lang in defaultTargetLanguages) {
-        if (config.targetLanguages.length >= 3) break;
-        if (
-          config.targetLanguages.indexOf(defaultTargetLanguages[lang]) === -1
-        ) {
-          config.targetLanguages.push(defaultTargetLanguages[lang]);
+        // settings saved in the sync storage have priority over the local ones
+        for (const name in syncedConfig) {
+          config[name] = fixObjectType(name, syncedConfig[name]);
         }
-      }
 
-      // if targetLanguages is bigger than 3 remove the surplus
-      while (config.targetLanguages.length > 3) config.targetLanguages.pop();
-
-      /*
-      // remove the duplicates languages
-      config.targetLanguages = [... new Set(config.targetLanguages)]
-      //*
-      // then try to use de array defaultTargetLanguages ["en", "es", "de"]
-      for (const lang of defaultTargetLanguages) {
-        if (config.targetLanguages.length >= 3) break;
-        if (config.targetLanguages.indexOf(lang) === -1) {
-          config.targetLanguages.push(lang);
+        // if there are any targetLanguage undefined, replace them
+        if (config.targetLanguages.some((tl) => !tl)) {
+          config.targetLanguages = [...defaultTargetLanguages];
+          chrome.storage.local.set({
+            targetLanguages: config.targetLanguages,
+          });
         }
-      }
-      //*/
 
-      // if targetLanguage does not exits in targetLanguages, then set it to targetLanguages[0]
-      if (
-        !config.targetLanguage ||
-        config.targetLanguages.indexOf(config.targetLanguage) === -1
-      ) {
-        config.targetLanguage = config.targetLanguages[0];
-      }
+        // Probably at this point it doesn't have 3 target languages.
 
-      // if targetLanguageTextTranslation does not exits in targetLanguages, then set it to targetLanguages[0]
-      if (
-        !config.targetLanguageTextTranslation ||
-        config.targetLanguages.indexOf(config.targetLanguageTextTranslation) ===
-          -1
-      ) {
-        config.targetLanguageTextTranslation = config.targetLanguages[0];
-      }
-
-      // fix targetLanguages
-      config.targetLanguages = config.targetLanguages.map((lang) =>
-        twpLang.fixTLanguageCode(lang)
-      );
-      // fix neverTranslateLangs
-      config.neverTranslateLangs = config.neverTranslateLangs.map((lang) =>
-        twpLang.fixTLanguageCode(lang)
-      );
-      // fix alwaysTranslateLangs
-      config.alwaysTranslateLangs = config.alwaysTranslateLangs.map((lang) =>
-        twpLang.fixTLanguageCode(lang)
-      );
-      // fix targetLanguage
-      config.targetLanguage = twpLang.fixTLanguageCode(config.targetLanguage);
-      // fix targetLanguageTextTranslation
-      config.targetLanguageTextTranslation = twpLang.fixTLanguageCode(
-        config.targetLanguageTextTranslation
-      );
-
-      // if targetLanguage does not exits in targetLanguages, then set it to targetLanguages[0]
-      if (config.targetLanguages.indexOf(config.targetLanguage) === -1) {
-        config.targetLanguage = config.targetLanguages[0];
-      }
-      // if targetLanguageTextTranslation does not exits in targetLanguages, then set it to targetLanguages[0]
-      if (
-        config.targetLanguages.indexOf(config.targetLanguageTextTranslation) ===
-        -1
-      ) {
-        config.targetLanguageTextTranslation = config.targetLanguages[0];
-      }
-
-      // try to save de keyboard shortcuts in the config
-      if (typeof chrome.commands !== "undefined") {
-        chrome.commands.getAll((results) => {
-          try {
-            for (const result of results) {
-              config.hotkeys[result.name] = result.shortcut;
-            }
-            twpConfig.set("hotkeys", config.hotkeys);
-          } catch (e) {
-            console.error(e);
-          } finally {
-            readyConfig();
+        // try to get the 3 target languages through the user defined languages in the browser configuration.
+        for (let lang of acceptedLanguages) {
+          if (config.targetLanguages.length >= 3) break;
+          lang = twpLang.fixTLanguageCode(lang);
+          if (lang && config.targetLanguages.indexOf(lang) === -1) {
+            config.targetLanguages.push(lang);
           }
-        });
-      } else {
-        readyConfig();
-      }
+        }
+
+        // then try to use de array defaultTargetLanguages ["en", "es", "de"]
+        for (const lang in defaultTargetLanguages) {
+          if (config.targetLanguages.length >= 3) break;
+          if (
+            config.targetLanguages.indexOf(defaultTargetLanguages[lang]) === -1
+          ) {
+            config.targetLanguages.push(defaultTargetLanguages[lang]);
+          }
+        }
+
+        // if targetLanguages is bigger than 3 remove the surplus
+        while (config.targetLanguages.length > 3) config.targetLanguages.pop();
+
+        /*
+        // remove the duplicates languages
+        config.targetLanguages = [... new Set(config.targetLanguages)]
+        //*
+        // then try to use de array defaultTargetLanguages ["en", "es", "de"]
+        for (const lang of defaultTargetLanguages) {
+          if (config.targetLanguages.length >= 3) break;
+          if (config.targetLanguages.indexOf(lang) === -1) {
+            config.targetLanguages.push(lang);
+          }
+        }
+        //*/
+
+        // if targetLanguage does not exits in targetLanguages, then set it to targetLanguages[0]
+        if (
+          !config.targetLanguage ||
+          config.targetLanguages.indexOf(config.targetLanguage) === -1
+        ) {
+          config.targetLanguage = config.targetLanguages[0];
+        }
+
+        // if targetLanguageTextTranslation does not exits in targetLanguages, then set it to targetLanguages[0]
+        if (
+          !config.targetLanguageTextTranslation ||
+          config.targetLanguages.indexOf(config.targetLanguageTextTranslation) ===
+            -1
+        ) {
+          config.targetLanguageTextTranslation = config.targetLanguages[0];
+        }
+
+        // fix targetLanguages
+        config.targetLanguages = config.targetLanguages.map((lang) =>
+          twpLang.fixTLanguageCode(lang)
+        );
+        // fix neverTranslateLangs
+        config.neverTranslateLangs = config.neverTranslateLangs.map((lang) =>
+          twpLang.fixTLanguageCode(lang)
+        );
+        // fix alwaysTranslateLangs
+        config.alwaysTranslateLangs = config.alwaysTranslateLangs.map((lang) =>
+          twpLang.fixTLanguageCode(lang)
+        );
+        // fix targetLanguage
+        config.targetLanguage = twpLang.fixTLanguageCode(config.targetLanguage);
+        // fix targetLanguageTextTranslation
+        config.targetLanguageTextTranslation = twpLang.fixTLanguageCode(
+          config.targetLanguageTextTranslation
+        );
+
+        // if targetLanguage does not exits in targetLanguages, then set it to targetLanguages[0]
+        if (config.targetLanguages.indexOf(config.targetLanguage) === -1) {
+          config.targetLanguage = config.targetLanguages[0];
+        }
+        // if targetLanguageTextTranslation does not exits in targetLanguages, then set it to targetLanguages[0]
+        if (
+          config.targetLanguages.indexOf(config.targetLanguageTextTranslation) ===
+          -1
+        ) {
+          config.targetLanguageTextTranslation = config.targetLanguages[0];
+        }
+
+        // try to save de keyboard shortcuts in the config
+        if (typeof chrome.commands !== "undefined") {
+          chrome.commands.getAll((results) => {
+            try {
+              for (const result of results) {
+                config.hotkeys[result.name] = result.shortcut;
+              }
+              twpConfig.set("hotkeys", config.hotkeys);
+            } catch (e) {
+              console.error(e);
+            } finally {
+              readyConfig();
+            }
+          });
+        } else {
+          readyConfig();
+        }
+      });
     });
   });
 

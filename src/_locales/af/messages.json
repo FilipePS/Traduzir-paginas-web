@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Ek het hierdie uitbreiding al meer as vyf jaar ontwikkel, bygewerk en ondersteun. Dit is ongelooflik om te sien dat ons meer as 600 000 daaglikse gebruikers het.\n\nEk sal dankbaar wees as jy my finansieel kan help via Paypal of deur 'n lid van my Patreon te word, jou bydrae help my om voort te gaan om verbeterings aan hierdie uitbreiding te bring.\n\nDankie aan almal wat reeds bygedra het tot hierdie projek."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Aktiveer aanhoudende vertaalkas (op-skyfkas)"
   },

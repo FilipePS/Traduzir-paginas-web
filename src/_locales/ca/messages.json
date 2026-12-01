@@ -501,6 +501,12 @@
   "donationText": {
     "message": "He estat desenvolupant, actualitzant i donant suport a aquesta extensió durant més de cinc anys. És sorprenent veure que tenim més de 600.000 usuaris diaris.\n\nAgrairia que em poguessis ajudar econòmicament a través de Paypal o fent-te membre del meu Patreon, la teva contribució m'ajuda a seguir aportant millores a aquesta extensió.\n\nGràcies a tots els que ja heu col·laborat en aquest projecte."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Habilita la memòria cau de traducció persistent (memòria cau al disc)"
   },

@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Olen kehittänyt, päivittänyt ja tukenut tätä laajennusta yli viiden vuoden ajan. On hämmästyttävää nähdä, että meillä on yli 600 000 päivittäistä käyttäjää.\n\nOlisin kiitollinen, jos voisit auttaa minua taloudellisesti Paypalin kautta tai liittymällä Patreonini jäseneksi, panoksesi auttaa minua jatkamaan tämän laajennuksen parantamista.\n\nKiitos kaikille, jotka ovat jo osallistuneet tähän projektiin."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Ota käyttöön pysyvä käännösvälimuisti (levyn välimuisti)"
   },

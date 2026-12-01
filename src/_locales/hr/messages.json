@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Razvijam, ažuriram i podržavam ovo proširenje više od pet godina. Nevjerojatno je vidjeti da imamo preko 600.000 dnevnih korisnika.\n\nBio bih vam zahvalan ako biste mi mogli financijski pomoći putem Paypala ili tako da postanete član mog Patreona, vaš doprinos mi pomaže da nastavim poboljšavati ovo proširenje.\n\nHvala svima koji su već doprinijeli ovom projektu."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Aktiviraj trajnu predmemoriju prijevoda (predmemorija na disku)"
   },

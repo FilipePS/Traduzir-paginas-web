@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Jeg har udviklet, opdateret og understøttet denne udvidelse i over fem år. Det er fantastisk at se, at vi har over 600.000 daglige brugere.\n\nJeg ville være taknemmelig, hvis du kunne hjælpe mig økonomisk via PayPal eller ved at blive medlem af min Patreon. Dit bidrag hjælper mig med fortsat at bringe forbedringer til denne udvidelse.\n\nTak til alle, der allerede har bidraget til dette projekt."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Aktiver vedvarende oversættelsescache (cache på disken)"
   },

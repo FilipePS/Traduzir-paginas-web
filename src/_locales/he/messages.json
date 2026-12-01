@@ -501,6 +501,12 @@
   "donationText": {
     "message": "אני מפתח, מעדכן ותומך בהרחבה זו במשך יותר מחמש שנים. מדהים לראות שיש לנו למעלה מ-600,000 משתמשים יומיים.\n\nאודה לך אם תוכל לעזור לי כלכלית באמצעות Paypal או על ידי הפיכתך לחבר בפטראון שלי, התרומה שלך עוזרת לי להמשיך ולהביא שיפורים להרחבה זו.\n\nתודה לכל מי שכבר תרם לפרויקט זה."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "אפשר מטמון תרגום מתמיד (מטמון בדיסק)"
   },

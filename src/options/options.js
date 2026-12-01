@@ -1285,6 +1285,15 @@ twpConfig
       }
     };
 
+    if (!chrome.storage.sync) {
+      $("#syncSettingsBlock").style.display = "none";
+    } else {
+      $("#syncSettings").onchange = (e) => {
+        twpConfig.set("syncSettings", e.target.value);
+      };
+      $("#syncSettings").value = twpConfig.get("syncSettings");
+    }
+
     // others options
     $("#showReleaseNotes").onchange = (e) => {
       twpConfig.set("showReleaseNotes", e.target.value);

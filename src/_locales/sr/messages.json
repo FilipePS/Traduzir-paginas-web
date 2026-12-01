@@ -501,6 +501,12 @@
   "donationText": {
     "message": "Развијам, ажурирам и подржавам ово проширење више од пет година. Невероватно је видети да имамо преко 600.000 корисника дневно.\n\nБио бих вам захвалан ако бисте могли да ми помогнете финансијски преко Паипал-а или тако што ћете постати члан мог Патреона, ваш допринос ми помаже да наставим да унапређујем ово проширење.\n\nХвала свима који су већ допринели овом пројекту."
   },
+  "lblSyncSettings": {
+    "message": "Sync settings between devices"
+  },
+  "msgSyncSettingsDescription": {
+    "message": "Use the sync service of your browser (Firefox Sync, Chrome Sync) to keep your settings synchronized between your devices. Settings that are specific to this device, such as the keyboard shortcuts, are not synchronized."
+  },
   "lblEnableDiskCache": {
     "message": "Омогући трајни кеш за превод (кеш меморија на диску)"
   },
