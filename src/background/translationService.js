@@ -591,6 +591,53 @@ const translationService = (function () {
         this.isUntranslatedForeignText(original, translated, detectedLanguage, targetLanguage);
     }
 
+    // 1.9 diagnostics only: writes to the service worker console and never
+    // changes a result, a status or the cache. It stays silent for healthy
+    // blocks and reports only rejected results or segments returned unchanged.
+    diagnoseGoogleResult(original, translated, detectedLanguage, targetLanguage, outcome) {
+      try {
+        if (this.serviceName !== "google") return;
+        const norm = (text) => (typeof text === "string" ? text : "").replace(/\s+/g, " ").trim();
+        const source = this.cbTransformResponse(original, false);
+        let result = [];
+        try {
+          result = typeof translated === "string" ? this.cbTransformResponse(translated, false) : [];
+        } catch (_) {}
+        let segments = 0, same = 0, missing = 0, sameChars = 0, sourceChars = 0;
+        source.forEach((text, i) => {
+          const src = norm(text);
+          if (!src) return;
+          segments++;
+          sourceChars += src.length;
+          const res = norm(result[i]);
+          if (!res) missing++;
+          else if (res === src && src.length >= 20) {
+            same++;
+            sameChars += src.length;
+          }
+        });
+        if (outcome !== "rejected") {
+          // Healthy blocks, text already in the target language and short
+          // unchanged labels or names stay silent.
+          const targetBase = (targetLanguage || "").toLowerCase().split("-")[0];
+          const langBase = (detectedLanguage || "").toLowerCase().split("-")[0];
+          const suspicious = missing > 0 || (same > 0 && sameChars >= 40 && langBase !== targetBase);
+          if (!suspicious) return;
+        }
+        console.warn("[TWP-DIAG] google", JSON.stringify({
+          outcome,
+          lang: detectedLanguage || null,
+          target: targetLanguage,
+          segments,
+          sameAsSource: same,
+          missing,
+          sourceChars,
+          sameChars,
+          snippet: norm(source.join(" ")).slice(0, 70),
+        }));
+      } catch (_) {}
+    }
+
     /**
      * Receives the `sourceArray2d` parameter and prepares the requests.
      * Calls `cbTransformRequest` for each `sourceArray` of `sourceArray2d`.
@@ -665,6 +712,8 @@ const translationService = (function () {
           );
           if (cacheEntry && !(validateOriginal && this.isInvalidGoogleResult(
               requestString, cacheEntry.translatedText, cacheEntry.detectedLanguage, targetLanguage))) {
+            this.diagnoseGoogleResult(requestString, cacheEntry.translatedText,
+              cacheEntry.detectedLanguage, targetLanguage, "cache");
             progressInfo.translatedText = cacheEntry.translatedText;
             progressInfo.detectedLanguage = cacheEntry.detectedLanguage;
             progressInfo.status = "complete";
@@ -799,8 +848,11 @@ const translationService = (function () {
                 const result = results[idx];
                 const transInfo = request[idx];
                 transInfo.detectedLanguage = result?.detectedLanguage || "und";
-                if (validateOriginal && this.isInvalidGoogleResult(
-                    transInfo.originalText, result?.text, transInfo.detectedLanguage, targetLanguage)) {
+                const rejected = validateOriginal && this.isInvalidGoogleResult(
+                  transInfo.originalText, result?.text, transInfo.detectedLanguage, targetLanguage);
+                this.diagnoseGoogleResult(transInfo.originalText, result?.text,
+                  transInfo.detectedLanguage, targetLanguage, rejected ? "rejected" : "complete");
+                if (rejected) {
                   // Do not promote an unchanged foreign paragraph to a cached
                   // success. The content script's existing retry budget applies.
                   transInfo.translatedText = null;
@@ -842,7 +894,10 @@ const translationService = (function () {
       );
       return currentTranslationsInProgress.map((transInfo) => {
         // Preserve healthy rows from the same batch when another row fails.
-        if (this.serviceName === "google" && validateOriginal && transInfo.status !== "complete") return [];
+        if (this.serviceName === "google" && validateOriginal && transInfo.status !== "complete") {
+          try { console.warn("[TWP-DIAG] google risposta vuota alla pagina", JSON.stringify({ status: transInfo.status, snippet: String(transInfo.originalText || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 70) })); } catch (_) {}
+          return [];
+        }
         return this.cbTransformResponse(transInfo.translatedText, dontSortResults);
       });
     }
@@ -1114,7 +1169,10 @@ const translationService = (function () {
       });
 
       await GoogleHelper_v2.findAuth();
-      if (!GoogleHelper_v2.translateAuth) return;
+      if (!GoogleHelper_v2.translateAuth) {
+        try { console.warn("[TWP-DIAG] google senza chiave: nessuna richiesta inviata"); } catch (_) {}
+        return;
+      }
 
       return await super.translate(
         sourceLanguage,
