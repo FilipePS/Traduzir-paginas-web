@@ -1223,9 +1223,33 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
                   return;
                 }
                 const row = results && results[i];
-                const usable = Array.isArray(row) && (!isGoogle || snapshot.every(({ node, text }, j) =>
-                  !text.trim() || isProtectedIdentityText(node) ||
-                  (typeof row[j] === "string" && row[j].trim())));
+                // With unsorted results the rows follow Google's output order and
+                // are not tied to node positions (an empty first row or extra rows
+                // are normal), so the position-by-position check does not apply.
+                // The background has already checked completeness on the sorted
+                // result and answers an empty list when it rejects a block.
+                const nodeSkipped = ({ node, text }) => !text.trim() || isProtectedIdentityText(node);
+                const hasText = (value) => typeof value === "string" && value.trim();
+                const usable = Array.isArray(row) && (!isGoogle ||
+                  (dontSortResults
+                    ? snapshot.every(nodeSkipped) || row.some(hasText)
+                    : snapshot.every((item, j) => nodeSkipped(item) || hasText(row[j]))));
+                if (!usable && isGoogle) {
+                  // 1.10 diagnostics only: record why this block is not usable.
+                  try {
+                    const why = !results ? "nessuna risposta dal background"
+                      : !Array.isArray(row) ? "riga non valida" : "testo mancante";
+                    let detail = {};
+                    if (Array.isArray(row)) {
+                      const miss = snapshot.findIndex(({ node, text }, j) => text.trim() &&
+                        !isProtectedIdentityText(node) && !(typeof row[j] === "string" && row[j].trim()));
+                      detail = { nodi: snapshot.length, righe: row.length, primoMancante: miss,
+                        testoMancante: miss >= 0 ? snapshot[miss].text.trim().slice(0, 40) : null };
+                    }
+                    console.warn("[TWP-DIAG] scarto pagina:", why, JSON.stringify(detail),
+                      (snapshot[0]?.text || "").trim().slice(0, 60));
+                  } catch (_) {}
+                }
                 if (usable) {
                   piece.isTranslated = true;
                   piece.retrySource = null;
@@ -1235,11 +1259,13 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
                     snapshot.some(({ node }) => !isProtectedIdentityText(node))) {
                   piece.retrySource = snapshot;
                   piece.retryAt = Date.now() + (piece.attempts === 1 ? 1500 : 4000);
+                  try { console.warn("[TWP-DIAG] nuovo tentativo", piece.attempts, (snapshot[0]?.text || "").trim().slice(0, 60)); } catch (_) {}
                 } else {
                   // Keep exhausted work known to tab-return reconciliation so
                   // switching tabs cannot reset the per-revision retry budget.
                   piece.failed = true;
                   piece.retrySource = snapshot;
+                  try { console.warn("[TWP-DIAG] blocco lasciato in originale dopo", piece.attempts, "tentativi", (snapshot[0]?.text || "").trim().slice(0, 60)); } catch (_) {}
                 }
               });
               translateResults(validPieces, validResults);
