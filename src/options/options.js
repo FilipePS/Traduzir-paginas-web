@@ -1285,6 +1285,60 @@ twpConfig
       }
     };
 
+    if (!chrome.storage.sync) {
+      $("#syncSettingsBlock").style.display = "none";
+    } else {
+      const syncSettingsStatus = $("#syncSettingsStatus");
+      const updateSyncStatus = (status) => {
+        if (!status) {
+          syncSettingsStatus.textContent = "";
+          return;
+        }
+
+        switch (status.state) {
+          case "ok":
+            syncSettingsStatus.textContent =
+              twpI18n.getMessage("msgSyncSettingsSynced");
+            break;
+          case "pending":
+            syncSettingsStatus.textContent =
+              twpI18n.getMessage("msgSyncSettingsPending");
+            break;
+          case "error":
+            syncSettingsStatus.textContent =
+              twpI18n.getMessage("msgSyncSettingsError") +
+              (status.message ? ": " + status.message : "");
+            break;
+          default:
+            syncSettingsStatus.textContent =
+              twpI18n.getMessage("msgSyncSettingsOff");
+        }
+      };
+
+      $("#syncSettings").onchange = (e) => {
+        updateSyncStatus({ state: e.target.value === "yes" ? "pending" : "off" });
+        twpConfig.set("syncSettings", e.target.value);
+      };
+      $("#syncSettings").value = twpConfig.get("syncSettings");
+
+      // keep the select updated when the setting is changed in another page
+      twpConfig.onChanged((name, value) => {
+        if (name === "syncSettings") $("#syncSettings").value = value;
+      });
+
+      chrome.runtime.sendMessage({ type: "twp-get-sync-status" }, (status) => {
+        // the background page may not be available
+        if (chrome.runtime.lastError) return;
+        updateSyncStatus(status);
+      });
+
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message && message.type === "twp-sync-status") {
+          updateSyncStatus(message.status);
+        }
+      });
+    }
+
     // others options
     $("#showReleaseNotes").onchange = (e) => {
       twpConfig.set("showReleaseNotes", e.target.value);

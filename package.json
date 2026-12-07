@@ -7,6 +7,7 @@
   ],
   "scripts": {
     "build": "npx gulp",
+    "test": "node --test tests/",
     "build:local-sourcemaps": "npx gulp --local-sourcemaps",
     "build:sign": "npx gulp --sign",
     "polyfill": "npx webpack --entry=./polyfill.js --output-path=./src/lib --output-filename=polyfill.js -d inline-source-map"
