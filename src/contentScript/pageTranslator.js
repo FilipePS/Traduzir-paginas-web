@@ -397,6 +397,79 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
 
   let fooCount = 0;
 
+  const twpAutoTranslateSameDomainSessionKey =
+    "twp_auto_translate_same_domain_navigation";
+
+  function autoTranslateAfterSameDomainNavigation() {
+    if (twpConfig.get("autoTranslateWhenClickingALink") !== "yes") return;
+    pageTranslator.onGetOriginalTabLanguage(function () {
+      if (
+        pageLanguageState === "original" &&
+        originalTabLanguage !== currentTargetLanguage &&
+        twpConfig.get("neverTranslateLangs").indexOf(originalTabLanguage) ===
+          -1 &&
+        twpConfig.get("neverTranslateSites").indexOf(tabHostName) === -1
+      ) {
+        pageTranslator.translatePage();
+      }
+    });
+  }
+
+  function onLinkClickForAutoTranslateSameDomain(event) {
+    if (twpConfig.get("autoTranslateWhenClickingALink") !== "yes") return;
+    if (pageLanguageState !== "translated") return;
+    const anchor = event.target.closest && event.target.closest("a[href]");
+    if (!anchor) return;
+
+    let url;
+    try {
+      url = new URL(anchor.href, location.href);
+    } catch (_error) {
+      return;
+    }
+    if (url.origin !== location.origin) return;
+
+    try {
+      sessionStorage.setItem(twpAutoTranslateSameDomainSessionKey, "1");
+    } catch (_error) {}
+  }
+
+  function maybeAutoTranslateFromSameDomainSession() {
+    if (platformInfo.autoTranslateOnLinkUsesWebNavigation()) return;
+
+    let shouldTranslate = false;
+    try {
+      shouldTranslate =
+        sessionStorage.getItem(twpAutoTranslateSameDomainSessionKey) === "1";
+      if (shouldTranslate) {
+        sessionStorage.removeItem(twpAutoTranslateSameDomainSessionKey);
+      }
+    } catch (_error) {}
+
+    if (shouldTranslate) {
+      autoTranslateAfterSameDomainNavigation();
+    }
+  }
+
+  function updateAutoTranslateOnSameDomainLinkClickListener() {
+    if (window.self !== window.top) return;
+    document.removeEventListener(
+      "click",
+      onLinkClickForAutoTranslateSameDomain,
+      true
+    );
+    if (
+      !platformInfo.autoTranslateOnLinkUsesWebNavigation() &&
+      twpConfig.get("autoTranslateWhenClickingALink") === "yes"
+    ) {
+      document.addEventListener(
+        "click",
+        onLinkClickForAutoTranslateSameDomain,
+        true
+      );
+    }
+  }
+
   let originalPageTitle;
 
   let attributesToTranslate = [];
@@ -1272,20 +1345,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
         pageTranslator.translatePage();
       }
     } else if (request.action === "autoTranslateBecauseClickedALink") {
-      if (twpConfig.get("autoTranslateWhenClickingALink") === "yes") {
-        pageTranslator.onGetOriginalTabLanguage(function () {
-          if (
-            pageLanguageState === "original" &&
-            originalTabLanguage !== currentTargetLanguage &&
-            twpConfig
-              .get("neverTranslateLangs")
-              .indexOf(originalTabLanguage) === -1 &&
-            twpConfig.get("neverTranslateSites").indexOf(tabHostName) === -1
-          ) {
-            pageTranslator.translatePage();
-          }
-        });
-      }
+      autoTranslateAfterSameDomainNavigation();
     } else if (request.action === "restorePagesWithServiceNames") {
       if (request.serviceNames.includes(currentPageTranslatorService)) {
         pageTranslator.restorePage();
@@ -1414,9 +1474,16 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
 
           observers.forEach((callback) => callback(originalTabLanguage));
           alreadyGotTheLanguage = true;
+          maybeAutoTranslateFromSameDomainSession();
         }
       );
     };
+    updateAutoTranslateOnSameDomainLinkClickListener();
+    twpConfig.onChanged((name) => {
+      if (name === "autoTranslateWhenClickingALink") {
+        updateAutoTranslateOnSameDomainLinkClickListener();
+      }
+    });
     setTimeout(function () {
       if (document.visibilityState == "visible") {
         onTabVisible();

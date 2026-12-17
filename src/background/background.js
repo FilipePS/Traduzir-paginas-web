@@ -1248,10 +1248,20 @@ twpConfig.onReady(async () => {
       permissions: ["webNavigation"],
     },
     (hasPermissions) => {
-      if (
-        hasPermissions &&
-        twpConfig.get("autoTranslateWhenClickingALink") === "yes"
-      ) {
+      const autoTranslateEnabled =
+        twpConfig.get("autoTranslateWhenClickingALink") === "yes";
+
+      if (!autoTranslateEnabled) {
+        disableTranslationOnClickingALink();
+        return;
+      }
+
+      if (!platformInfo.autoTranslateOnLinkUsesWebNavigation()) {
+        disableTranslationOnClickingALink();
+        return;
+      }
+
+      if (hasPermissions) {
         enableTranslationOnClickingALink();
       } else {
         twpConfig.set("autoTranslateWhenClickingALink", "no");

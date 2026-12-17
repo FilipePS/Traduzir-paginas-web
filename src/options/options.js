@@ -709,6 +709,10 @@ twpConfig
 
     $("#autoTranslateWhenClickingALink").onchange = (e) => {
       if (e.target.value == "yes") {
+        if (!platformInfo.autoTranslateOnLinkUsesWebNavigation()) {
+          twpConfig.set("autoTranslateWhenClickingALink", "yes");
+          return;
+        }
         chrome.permissions.request(
           {
             permissions: ["webNavigation"],
@@ -724,9 +728,11 @@ twpConfig
         );
       } else {
         twpConfig.set("autoTranslateWhenClickingALink", "no");
-        chrome.permissions.remove({
-          permissions: ["webNavigation"],
-        });
+        if (platformInfo.autoTranslateOnLinkUsesWebNavigation()) {
+          chrome.permissions.remove({
+            permissions: ["webNavigation"],
+          });
+        }
       }
     };
     $("#autoTranslateWhenClickingALink").value = twpConfig.get(
