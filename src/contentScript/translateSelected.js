@@ -20,6 +20,11 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
 
   let gSelectionInfo;
   let prevSelectionInfo;
+  /** Full selection captured when the translate button is shown (mobile). */
+  let confirmedSelectionText = "";
+  /** Longest selection seen during the current mobile selection gesture. */
+  let peakSelectionText = "";
+  let lastSelectionPointerEvent = null;
 
   let divElement;
   let eButtonTransSelText;
@@ -780,6 +785,8 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     window.isTranslatingSelected = false;
     fooCount++;
     stopAudio();
+    confirmedSelectionText = "";
+    peakSelectionText = "";
     if (!divElement) return;
 
     eButtonTransSelText.removeEventListener("click", onClick);
@@ -925,10 +932,84 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     });
   }
 
+  function pickLongestText(...candidates) {
+    return candidates
+      .filter((t) => typeof t === "string" && t.length > 0)
+      .reduce((longest, t) => (t.length > longest.length ? t : longest), "");
+  }
+
+  function getBestSelectionText() {
+    return pickLongestText(
+      getSelectionText(),
+      gSelectionInfo?.text,
+      peakSelectionText,
+      confirmedSelectionText
+    );
+  }
+
+  function noteSelectionPeak() {
+    refreshStoredSelectionText();
+    const best = pickLongestText(getSelectionText(), gSelectionInfo?.text);
+    if (best.length > peakSelectionText.length) {
+      peakSelectionText = best;
+      if (gSelectionInfo) {
+        gSelectionInfo.text = best;
+      }
+    }
+  }
+
+  function refreshStoredSelectionText() {
+    const cached = gSelectionInfo;
+    const longestBefore = pickLongestText(
+      cached?.text,
+      confirmedSelectionText,
+      peakSelectionText,
+      getSelectionText()
+    );
+
+    readSelection();
+    if (!gSelectionInfo && cached) {
+      gSelectionInfo = cached;
+    }
+
+    if (gSelectionInfo?.isInputElement) return;
+
+    const bestText = pickLongestText(
+      longestBefore,
+      gSelectionInfo?.text,
+      getSelectionText()
+    );
+    if (!bestText) return;
+
+    if (gSelectionInfo) {
+      gSelectionInfo.text = bestText;
+    } else if (cached) {
+      gSelectionInfo = { ...cached, text: bestText };
+    }
+    if (bestText.length > peakSelectionText.length) {
+      peakSelectionText = bestText;
+    }
+  }
+
   function translateSelText(usePrevSelectionInfo = false) {
-    if (!usePrevSelectionInfo && gSelectionInfo) {
-      prevSelectionInfo = gSelectionInfo;
-    } else if (!(usePrevSelectionInfo && prevSelectionInfo)) {
+    if (!usePrevSelectionInfo) {
+      refreshStoredSelectionText();
+      const textToTranslate = pickLongestText(
+        peakSelectionText,
+        confirmedSelectionText,
+        getBestSelectionText(),
+        prevSelectionInfo?.text
+      );
+      if (!textToTranslate) return;
+
+      if (gSelectionInfo) {
+        prevSelectionInfo = { ...gSelectionInfo, text: textToTranslate };
+      } else if (prevSelectionInfo) {
+        prevSelectionInfo = { ...prevSelectionInfo, text: textToTranslate };
+      } else {
+        return;
+      }
+    } else if (!prevSelectionInfo) {
       return;
     }
 
@@ -959,7 +1040,11 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   let isTouchSelection = false;
 
   function onTouchstart(e) {
+    if (e.target === divElement) return;
     isTouchSelection = true;
+    peakSelectionText = "";
+    confirmedSelectionText = "";
+    clearTimeout(showButtonTimerHandler);
     onDown(e);
   }
 
@@ -1014,7 +1099,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     } else if (window.getSelection) {
       const selection = window.getSelection();
       if (selection.type == "Range") {
-        const text = selection.toString();
+        const text = pickLongestText(selection.toString(), getSelectionText());
         const rect = selection.getRangeAt(0).getBoundingClientRect();
         newSelectionInfo = {
           isInputElement: false,
@@ -1057,6 +1142,9 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   async function onUp(e) {
     if (e.target == divElement) return;
 
+    refreshStoredSelectionText();
+    isTouchSelection = false;
+
     const clientX = Math.max(
       typeof e.clientX === "undefined" ? 0 : e.clientX,
       typeof e.changedTouches === "undefined" ? 0 : e.changedTouches[0].clientX
@@ -1066,10 +1154,20 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
       typeof e.changedTouches === "undefined" ? 0 : e.changedTouches[0].clientY
     );
 
-    const selectedText = getSelectionText().trim();
+    let selectedText = getBestSelectionText().trim();
     if (!selectedText || selectedText.length < 1) return;
+    if (gSelectionInfo) {
+      gSelectionInfo.text = selectedText;
+    }
     let detectedLanguage = (await detectTextLanguage(selectedText)).lang;
     if (!detectedLanguage) detectedLanguage = "und";
+
+    refreshStoredSelectionText();
+    selectedText = getBestSelectionText().trim();
+    if (!selectedText) return;
+    if (gSelectionInfo) {
+      gSelectionInfo.text = selectedText;
+    }
 
     if (
       ((dontShowIfSelectedTextIsTargetLang == "yes" &&
@@ -1090,31 +1188,76 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
         eButtonTransSelText.style.top = Math.max(2, clientY - 35) + "px";
       }
 
+      confirmedSelectionText = selectedText;
+      if (selectedText.length > peakSelectionText.length) {
+        peakSelectionText = selectedText;
+      }
+      prevSelectionInfo = gSelectionInfo
+        ? { ...gSelectionInfo, text: selectedText }
+        : prevSelectionInfo;
+
       eButtonTransSelText.style.display = "block";
     }
   }
 
   let showButtonTimerHandler = null;
 
+  function scheduleOnUpAfterSelection(e) {
+    if (e) {
+      lastSelectionPointerEvent = e;
+    }
+    clearTimeout(showButtonTimerHandler);
+    const delay = platformInfo.isMobile.any ? 700 : 150;
+    showButtonTimerHandler = setTimeout(
+      () => onUp(lastSelectionPointerEvent || {}),
+      delay
+    );
+  }
+
   function onMouseup(e) {
     if (e.button != 0) return;
     if (e.target == divElement) return;
     if (readSelection(true)) {
-      clearTimeout(showButtonTimerHandler);
-      showButtonTimerHandler = setTimeout(() => onUp(e), 150);
+      scheduleOnUpAfterSelection(e);
     }
   }
 
   function onTouchend(e) {
     if (e.target == divElement) return;
-    readSelection();
-    clearTimeout(showButtonTimerHandler);
-    showButtonTimerHandler = setTimeout(() => onUp(e), 150);
+    noteSelectionPeak();
+    scheduleOnUpAfterSelection(e);
   }
 
   function onSelectionchange(e) {
-    if (isTouchSelection) {
-      readSelection();
+    if (platformInfo.isMobile.any) {
+      const selection = window.getSelection();
+      if (!selection || selection.type !== "Range") return;
+      if (!selection.toString().trim()) return;
+
+      noteSelectionPeak();
+
+      if (eButtonTransSelText?.style.display === "block") {
+        if (peakSelectionText) {
+          confirmedSelectionText = peakSelectionText;
+          if (gSelectionInfo) {
+            gSelectionInfo.text = peakSelectionText;
+          }
+          if (prevSelectionInfo) {
+            prevSelectionInfo = { ...prevSelectionInfo, text: peakSelectionText };
+          }
+        }
+        return;
+      }
+
+      scheduleOnUpAfterSelection(lastSelectionPointerEvent);
+      return;
+    }
+
+    if (
+      isTouchSelection &&
+      eButtonTransSelText?.style.display !== "block"
+    ) {
+      refreshStoredSelectionText();
     }
   }
 
