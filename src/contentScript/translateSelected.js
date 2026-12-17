@@ -923,6 +923,9 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     fooCount++;
     const currentFooCount = fooCount;
     stopAudio();
+    if (eSelTextTrans) {
+      eSelTextTrans.textContent = "";
+    }
 
     backgroundTranslateSingleText(
       currentTextTranslatorService,
@@ -943,31 +946,36 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   }
 
   function getBestSelectionText() {
-    return pickLongestText(
-      getSelectionText(),
-      gSelectionInfo?.text,
-      peakSelectionText
-    );
+    const live = getSelectionText().trim();
+    if (live) return live;
+    return pickLongestText(gSelectionInfo?.text, peakSelectionText);
+  }
+
+  function getTextForTranslation() {
+    const live = getSelectionText().trim();
+    if (live) return live;
+    return (
+      peakSelectionText ||
+      gSelectionInfo?.text ||
+      prevSelectionInfo?.text ||
+      ""
+    ).trim();
   }
 
   function noteSelectionPeak() {
     refreshStoredSelectionText();
-    const best = pickLongestText(getSelectionText(), gSelectionInfo?.text);
-    if (best.length > peakSelectionText.length) {
-      peakSelectionText = best;
-      if (gSelectionInfo) {
-        gSelectionInfo.text = best;
-      }
+    const live = getSelectionText().trim();
+    if (!live) return;
+
+    peakSelectionText = live;
+    if (gSelectionInfo) {
+      gSelectionInfo.text = live;
     }
   }
 
   function refreshStoredSelectionText() {
     const cached = gSelectionInfo;
-    const longestBefore = pickLongestText(
-      cached?.text,
-      peakSelectionText,
-      getSelectionText()
-    );
+    const liveText = getSelectionText();
 
     readSelection();
     if (!gSelectionInfo && cached) {
@@ -976,11 +984,9 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
 
     if (gSelectionInfo?.isInputElement) return;
 
-    const bestText = pickLongestText(
-      longestBefore,
-      gSelectionInfo?.text,
-      getSelectionText()
-    );
+    const bestText = liveText.trim()
+      ? liveText
+      : pickLongestText(cached?.text, peakSelectionText, gSelectionInfo?.text);
     if (!bestText) return;
 
     if (gSelectionInfo) {
@@ -988,20 +994,15 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     } else if (cached) {
       gSelectionInfo = { ...cached, text: bestText };
     }
-    if (bestText.length > peakSelectionText.length) {
-      peakSelectionText = bestText;
+    if (liveText.trim()) {
+      peakSelectionText = liveText;
     }
   }
 
   function translateSelText(usePrevSelectionInfo = false) {
     if (!usePrevSelectionInfo) {
       refreshStoredSelectionText();
-      const textToTranslate = pickLongestText(
-        getSelectionText(),
-        getBestSelectionText(),
-        peakSelectionText,
-        prevSelectionInfo?.text
-      );
+      const textToTranslate = getTextForTranslation();
       if (!textToTranslate) return;
 
       if (gSelectionInfo) {
@@ -1018,12 +1019,6 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     eOrigText.textContent = prevSelectionInfo.text;
 
     translateNewInput();
-    const currentFooCount = fooCount;
-    setTimeout(() => {
-      if (currentFooCount !== fooCount) return;
-      update_eDivResult(eSelTextTrans.textContent);
-      fooCount = currentFooCount;
-    }, 1000);
   }
 
   function onClick(e) {
