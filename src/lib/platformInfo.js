@@ -39,4 +39,9 @@ twpConfig.onReady(function () {
     const api = globalThis.browser ?? globalThis.chrome;
     return typeof api?.commands?.update === "function";
   };
+
+  // Firefox Android does not reliably grant optional webNavigation via the UI.
+  platformInfo.autoTranslateOnLinkUsesWebNavigation = function () {
+    return !(platformInfo.isMobile.any && platformInfo.isFirefox);
+  };
 });
