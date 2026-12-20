@@ -399,7 +399,34 @@ if (typeof chrome.contextMenus !== "undefined") {
     updateActionContextMenu();
   });
 
+  const isOrion =
+    typeof window !== "undefined" &&
+    (window.kagi?.orion || window.KAGI || window.location.protocol === "orion-extension:");
+
+  function withActiveTab(callback) {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (chrome.runtime.lastError || tabs?.length !== 1) return;
+      const [tab] = tabs;
+      if (tab && Number.isInteger(tab.id) && tab.id >= 0) callback(tab);
+    });
+  }
+
   chrome.contextMenus.onClicked.addListener((info, tab) => {
+    // With multiple windows, Orion can pass a tab from another window.
+    // Resolve page commands the same way as the keyboard shortcuts.
+    if (
+      isOrion &&
+      (info.menuItemId === "translate-web-page" ||
+        info.menuItemId === "translate-restore-this-frame" ||
+        info.menuItemId === "translate-selected-text")
+    ) {
+      withActiveTab((activeTab) => handleMenuClick(info, activeTab));
+    } else {
+      handleMenuClick(info, tab);
+    }
+  });
+
+  function handleMenuClick(info, tab) {
     if (info.menuItemId == "translate-web-page") {
       const mimeType = tabToMimeType[tab.id];
       if (
@@ -413,16 +440,12 @@ if (typeof chrome.contextMenus !== "undefined") {
         sendToggleTranslationMessage(tab.id);
       }
     } else if (info.menuItemId == "translate-restore-this-frame") {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        chrome.tabs.sendMessage(
-          tab.id,
-          {
-            action: "toggle-translation",
-          },
-          { frameId: info.frameId },
-          checkedLastError
-        );
-      });
+      chrome.tabs.sendMessage(
+        tab.id,
+        { action: "toggle-translation" },
+        { frameId: info.frameId },
+        checkedLastError
+      );
     } else if (info.menuItemId == "translate-selected-text") {
       if (
         chrome.pageAction &&
@@ -493,15 +516,29 @@ if (typeof chrome.contextMenus !== "undefined") {
         tabsCreate("https://pdf.translatewebpages.org/");
       }
     }
-  });
+  }
+
+  // Switching windows does not necessarily activate a different tab within
+  // either window. Refresh the shared menu title from the newly focused page.
+  if (isOrion && chrome.windows?.onFocusChanged) {
+    chrome.windows.onFocusChanged.addListener((windowId) => {
+      if (windowId >= 0) withActiveTab((tab) => refreshPageMenu(tab.id));
+    });
+  }
 
   chrome.tabs.onActivated.addListener((activeInfo) => {
     twpConfig.onReady(() => {
       updateContextMenu();
       updateTranslateSelectedContextMenu();
     });
+    refreshPageMenu(activeInfo.tabId);
+  });
+
+  let menuRevision = 0;
+  function refreshPageMenu(tabId) {
+    const revision = ++menuRevision;
     chrome.tabs.sendMessage(
-      activeInfo.tabId,
+      tabId,
       {
         action: "getCurrentPageLanguageState",
       },
@@ -510,12 +547,12 @@ if (typeof chrome.contextMenus !== "undefined") {
       },
       (pageLanguageState) => {
         checkedLastError();
-        if (pageLanguageState) {
+        if (revision === menuRevision && pageLanguageState) {
           twpConfig.onReady(() => updateContextMenu(pageLanguageState));
         }
       }
     );
-  });
+  }
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (tab.active && changeInfo.status == "loading") {
