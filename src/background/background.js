@@ -25,6 +25,10 @@ chrome.webRequest.onHeadersReceived.addListener(
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "getMainFramePageLanguageState") {
+    if (!sender.tab) {
+      sendResponse("original");
+      return;
+    }
     chrome.tabs.sendMessage(
       sender.tab.id,
       {
@@ -41,6 +45,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
     return true;
   } else if (request.action === "getMainFrameTabLanguage") {
+    if (!sender.tab) {
+      sendResponse("und");
+      return;
+    }
     chrome.tabs.sendMessage(
       sender.tab.id,
       {
@@ -92,8 +100,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
     return true;
   } else if (request.action === "getTabHostName") {
-    sendResponse(new URL(sender.tab.url).hostname);
+    // https://github.com/FilipePS/Traduzir-paginas-web/issues/1087
+    sendResponse(sender.tab ? new URL(sender.tab.url).hostname : "");
   } else if (request.action === "thisFrameIsInFocus") {
+    if (!sender.tab) return;
     chrome.tabs.sendMessage(
       sender.tab.id,
       { action: "anotherFrameIsInFocus" },
@@ -939,7 +949,7 @@ twpConfig.onReady(() => {
       });
 
       chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-        if (request.action === "setPageLanguageState") {
+        if (request.action === "setPageLanguageState" && sender.tab) {
           pageLanguageState = request.pageLanguageState;
           updateIcon(sender.tab.id);
         }
@@ -1103,7 +1113,7 @@ twpConfig.onReady(async () => {
   }
 
   function runtimeOnMessage(request, sender, sendResponse) {
-    if (request.action === "setPageLanguageState") {
+    if (request.action === "setPageLanguageState" && sender.tab) {
       tabsInfo[sender.tab.id] = {
         pageLanguageState: request.pageLanguageState,
         host: new URL(sender.tab.url).host,
