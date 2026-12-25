@@ -68,6 +68,24 @@ This is not an end-to-end test of an installed extension or a live translation p
 Visibility transitions are dispatched explicitly so lifecycle races are reproducible; they do not simulate native background-tab timer throttling. The normal dynamic-content collection interval remains 2 seconds.
 
 
+## Diagnostic logs
+
+`diagnostics-regression.cjs` checks the `[TWP-DIAG]` lines for Google
+results. Healthy translations and text already in the target language stay
+silent; unchanged foreign text, partial answers and transport failures are
+reported with their outcome and retry state. A throwing console must not
+change the translation result. These checks use a controlled provider in a
+Node VM, with no network access.
+
+## Unsorted Google results
+
+`google-page-regression.cjs` also checks the unsorted-results path. An empty
+first row with extra rows is accepted at the first attempt, the same response
+keeps the position-by-position check when sorting is enabled, and a failed
+answer still stops after three attempts. These checks use a controlled
+provider in a Node VM, with no network access.
+
+
 ## Bounded Google recovery on X
 
 `retry-regression.cjs` also executes the production background Google adapter,

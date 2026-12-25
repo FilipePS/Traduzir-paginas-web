@@ -45,6 +45,7 @@ function make(host,mode,{disk=new Map(),detected='en',rows=initial,unsorted=fals
       if(state.mode==='malformedOnce')return null;
      }
      if(state.mode==='unchanged')return s;
+     if(state.mode==='dupFirst'&&s.includes('Starred')){return '<pre><a i=0> </a><a i=0>Aggiunto</a><a i=1>Fluxer</a><a i=2> in Strumenti di chat, alternativa a Discord con uno sviluppo solido.</a></pre>';}
      return s.includes('<a i=')?s.replace(/(<a i=\d+>)([\s\S]*?)(<\/a>)/g,(_,a,t,b)=>a+'IT('+t+')'+b):s.replace(/<pre>([\s\S]*)<\/pre>/,(_,t)=>'<pre>IT('+t+')</pre>');
     }),strings.map(()=>state.detected)];this.onload();
    };

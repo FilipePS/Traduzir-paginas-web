@@ -75,6 +75,24 @@ const translated=f=>{assert.equal(f.read()[0][0],`IT(${source}) `);assert.equal(
  await test('unsorted Google results still recover incomplete responses',async()=>{
   const f=make('github.com','partialOnce',{unsorted:true});f.run();await settle();await f.advance(8000);translated(f);
  });
+ const starredRows=[['Starred ','Fluxer',' in Chat Tools, discord alt with very solid development and nearly all the features people have been asking for.']];
+ await test('unsorted Google results with an empty first row and extra rows are accepted at the first attempt',async()=>{
+  const f=make('github.com','dupFirst',{rows:starredRows,unsorted:true});f.run();await settle();await f.advance(9000);
+  const piece=f.context.piecesToTranslate[0];
+  assert.equal(piece.isTranslated,true);assert.ok(!piece.failed);assert.equal(f.state.network.length,1);
+  const text=piece.nodes.map(n=>n.textContent).join('');
+  assert.ok(text.includes('Aggiunto')&&text.includes('Strumenti di chat'),text);assert.ok(!text.includes('Chat Tools'),text);
+ });
+ await test('sorted Google results keep the position-by-position check and accept the same response',async()=>{
+  const f=make('github.com','dupFirst',{rows:starredRows,unsorted:false});f.run();await settle();await f.advance(9000);
+  const piece=f.context.piecesToTranslate[0];
+  assert.equal(piece.isTranslated,true);assert.ok(!piece.failed);assert.equal(f.state.network.length,1);
+ });
+ await test('unsorted Google results still retry a failed answer and then give up after three attempts',async()=>{
+  const f=make('github.com','alwaysFail',{rows:[['Recover Starred ','Fluxer',' in Chat Tools, discord alt with very solid development and nearly all the features.']],unsorted:true});f.run();await settle();await f.advance(12000);
+  const piece=f.context.piecesToTranslate[0];
+  assert.equal(piece.isTranslated,false);assert.equal(piece.failed,true);
+ });
  await test('late identity protection prevents writes and further recovery of protected text',async()=>{
   const f=make('github.com','pending');f.run();await settle();f.context.piecesToTranslate[0].nodes.forEach(n=>n.protected=true);f.state.mode='success';f.state.pending.splice(0).forEach(done=>done());await settle();await f.advance(8000);assert.equal(f.read()[0][0],source);assert.equal(f.context.piecesToTranslate[0].attempts,1);
  });
