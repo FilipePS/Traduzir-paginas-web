@@ -153,6 +153,7 @@
       "/background/translationCache.js",
       "/background/translationService.js",
       "/background/textToSpeech.js",
+      "/background/tabLanguageDetection.js",
       "/background/background.js"
     ]
   }

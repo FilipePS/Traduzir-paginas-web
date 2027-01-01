@@ -69,22 +69,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return;
     }
     try {
-      if (
-        (platformInfo.isMobile.any && !platformInfo.isFirefox) ||
-        (platformInfo.isDesktop.any && platformInfo.isOpera)
-      ) {
-        chrome.tabs.sendMessage(
-          sender.tab.id,
-          { action: "detectLanguageUsingTextContent" },
-          { frameId: 0 },
-          (result) => sendResponse(result)
-        );
-      } else {
-        chrome.tabs.detectLanguage(sender.tab.id, (result) => {
-          checkedLastError();
-          sendResponse(result);
-        });
-      }
+      detectTabLanguage(sender.tab.id, sendResponse);
     } catch (e) {
       console.error(e);
       sendResponse("und");
